@@ -28,6 +28,10 @@ header{background:var(--verde);color:#fff;padding:14px 16px 0;border-bottom:4px 
 .busca button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;color:var(--suave);cursor:pointer;display:none}
 select,.chip{font-size:14px;border-radius:10px;border:0;padding:11px 12px;background:#fff;color:var(--texto)}
 .chip{cursor:pointer;font-weight:600;white-space:nowrap}
+.indice{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:4px 0 14px}
+.indice button{text-align:left;background:#fff;border:1px solid var(--linha);border-left:5px solid var(--verde);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;color:var(--texto)}
+.indice button[aria-pressed=true]{border-left-color:var(--laranja);background:#fff6ec}
+.indice b{display:block;font-size:14px}.indice span{display:block;font-size:12.5px;color:var(--suave);margin-top:2px}
 .chip.exp{background:var(--laranja);color:#fff}.chip.exp:disabled{opacity:.6;cursor:wait}
 .chip[aria-pressed=true]{background:var(--laranja);color:#fff}
 .alt{display:inline-block;margin-left:8px;font-size:10px;font-weight:800;color:#fff;background:#c62828;padding:2px 6px;border-radius:5px;vertical-align:2px}
@@ -89,6 +93,7 @@ footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--suave);fon
   <button class="chip exp" id="xxls" type="button">Baixar Excel</button>
 </div></div>
 <main>
+  <nav class="indice" id="indice" aria-label="Índice das categorias"></nav>
   <div class="info" id="info"></div>
   <table><thead><tr><th>Cód.</th><th>Produto</th><th>Categoria</th><th>Embalagem</th><th>Preço do kg</th><th>Subtotal</th></tr></thead>
   <tbody id="lista"></tbody></table>
@@ -117,8 +122,14 @@ const nAlt=D.filter(i=>i.alt).length;if(nAlt){novos.hidden=false;novos.textConte
 const esc=s=>s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const preco=v=>v==null?'<span class="consulte">consulte</span>':brl(v);
 const S={};let ATUAL=[];
+const DESC={"Padrão":"Matérias-primas para revenda no atacado","Padrão Brasil":"Um produto padrão, com alto nível de qualidade","Comercial":"Um produto com preço de combate"}; /* Wilson, 22/12/2026 */
+const indice=document.getElementById("indice");
+function desenhaIndice(){indice.innerHTML=C.map(c=>{const n=D.filter(i=>i.g===c).length;
+  return `<button type="button" data-cat="${esc(c)}" aria-pressed="${cat.value===c}"><b>${esc(c)} · ${n} produtos</b>${DESC[c]?`<span>${esc(DESC[c])}</span>`:""}</button>`}).join("")}
+indice.addEventListener("click",e=>{const b=e.target.closest("button[data-cat]");if(!b)return;cat.value=cat.value===b.dataset.cat?"":b.dataset.cat;render()});
 function render(){
   const termos=norm(q.value.trim()).split(/\s+/).filter(Boolean),g=cat.value,so=novos.getAttribute("aria-pressed")==="true";
+  desenhaIndice();
   const r=D.filter(i=>(!g||i.g===g)&&(!so||i.alt)&&termos.every(t=>i.k.includes(t)));ATUAL=r;
   lista.innerHTML=r.map(i=>{const o=i.o?i.o[S[i.c]||0]:i;
     const emb=i.o?`<select data-c="${esc(i.c)}" aria-label="Embalagem de ${esc(i.p)}">${i.o.map((e,n)=>`<option value="${n}"${(S[i.c]||0)===n?" selected":""}>${esc(e.x)}</option>`).join("")}</select>`:esc(i.x);
