@@ -28,6 +28,7 @@ header{background:var(--verde);color:#fff;padding:14px 16px 0;border-bottom:4px 
 .busca button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;color:var(--suave);cursor:pointer;display:none}
 select,.chip{font-size:14px;border-radius:10px;border:0;padding:11px 12px;background:#fff;color:var(--texto)}
 .chip{cursor:pointer;font-weight:600;white-space:nowrap}
+.chip.exp{background:var(--laranja);color:#fff}.chip.exp:disabled{opacity:.6;cursor:wait}
 .chip[aria-pressed=true]{background:var(--laranja);color:#fff}
 .alt{display:inline-block;margin-left:8px;font-size:10px;font-weight:800;color:#fff;background:#c62828;padding:2px 6px;border-radius:5px;vertical-align:2px}
 main{max-width:1000px;margin:0 auto;padding:12px 16px 90px}
@@ -75,8 +76,7 @@ footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--suave);fon
   </div>
   <div class="regras">
     <span><b>Preço do kg</b>: valor por quilo</span>
-    <span><b>Subtotal</b>: preço do kg × peso da embalagem</span><span><b>Revenda</b>: escolha embalagem fechada ou 5 kg</span>
-    <span><b>Consulte</b>: fale com a gente para o preço</span>
+    <span><b>Subtotal</b>: preço do kg × peso da embalagem</span>
   </div>
 </header>
 <div class="barra"><div class="barra-in">
@@ -85,6 +85,8 @@ footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;color:var(--suave);fon
     <button id="limpa" aria-label="Limpar busca">×</button></label>
   <select id="cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
   <button class="chip" id="novos" aria-pressed="false" hidden>Preços alterados</button>
+  <button class="chip exp" id="xpdf" type="button">Baixar PDF</button>
+  <button class="chip exp" id="xxls" type="button">Baixar Excel</button>
 </div></div>
 <main>
   <div class="info" id="info"></div>
@@ -114,10 +116,10 @@ C.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c
 const nAlt=D.filter(i=>i.alt).length;if(nAlt){novos.hidden=false;novos.textContent="Preços alterados ("+nAlt+")"}
 const esc=s=>s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const preco=v=>v==null?'<span class="consulte">consulte</span>':brl(v);
-const S={};
+const S={};let ATUAL=[];
 function render(){
   const termos=norm(q.value.trim()).split(/\s+/).filter(Boolean),g=cat.value,so=novos.getAttribute("aria-pressed")==="true";
-  const r=D.filter(i=>(!g||i.g===g)&&(!so||i.alt)&&termos.every(t=>i.k.includes(t)));
+  const r=D.filter(i=>(!g||i.g===g)&&(!so||i.alt)&&termos.every(t=>i.k.includes(t)));ATUAL=r;
   lista.innerHTML=r.map(i=>{const o=i.o?i.o[S[i.c]||0]:i;
     const emb=i.o?`<select data-c="${esc(i.c)}" aria-label="Embalagem de ${esc(i.p)}">${i.o.map((e,n)=>`<option value="${n}"${(S[i.c]||0)===n?" selected":""}>${esc(e.x)}</option>`).join("")}</select>`:esc(i.x);
     return `<tr><td class="c">${esc(i.c)}</td><td class="p">${esc(i.p)}${i.alt?`<span class="alt">ALTERADO EM ${esc(i.alt)}</span>`:""}</td><td class="g">${esc(i.g)}</td><td class="x">${emb}</td><td class="v">${preco(o.v)}</td><td class="c5">${o.v==null||!o.kg?preco(o.v==null?null:o.v):brl(o.v*o.kg)}</td></tr>`}).join("");
@@ -129,6 +131,34 @@ let t;q.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(render,80)});
 cat.addEventListener("change",render);
 novos.addEventListener("click",()=>{novos.setAttribute("aria-pressed",novos.getAttribute("aria-pressed")==="true"?"false":"true");render()});
 limpa.addEventListener("click",e=>{e.preventDefault();q.value="";render();q.focus()});
+/* Baixar PDF / Excel: exporta o que está na tela (filtro de categoria e busca); revenda sai uma linha por embalagem */
+const linhasExp=()=>{const out=[];for(const i of ATUAL){for(const o of (i.o||[i])){
+  out.push([i.c,i.p+(i.o?" "+o.x:""),i.g,o.x||"",o.v==null?"consulte":o.v,o.v==null||!o.kg?"":Math.round(o.v*o.kg*100)/100])}}return out};
+const nomeArq=()=>"Tabela_Brasil_Graos"+(cat.value?"_"+norm(cat.value).replace(/\s+/g,"_"):"")+"_"+"22/12/2026".replace(/\//g,"-");
+const carrega=src=>new Promise((ok,erro)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=erro;document.head.appendChild(s)});
+async function baixar(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent="Gerando…";
+  try{await fn()}catch(e){alert("Não foi possível gerar o arquivo. Tente de novo.")}finally{btn.disabled=false;btn.textContent=t}}
+const CAB=["Cód.","Produto","Categoria","Embalagem","Preço do kg (R$)","Subtotal (R$)"];
+document.getElementById("xxls").addEventListener("click",e=>baixar(e.currentTarget,async()=>{
+  if(!window.XLSX)await carrega("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const tit=["Tabela de Preços Brasil Grãos — "+(cat.value||"Todas as categorias")+" — atualizada em 22/12/2026"];
+  const ws=XLSX.utils.aoa_to_sheet([tit,[],CAB,...linhasExp()]);
+  ws["!cols"]=[{wch:14},{wch:48},{wch:16},{wch:12},{wch:16},{wch:14}];
+  const n=linhasExp().length;for(let r=3;r<3+n;r++)for(const c of[4,5]){const a=XLSX.utils.encode_cell({r,c});if(ws[a]&&typeof ws[a].v==="number")ws[a].z="#,##0.00"}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tabela");XLSX.writeFile(wb,nomeArq()+".xlsx")}));
+document.getElementById("xpdf").addEventListener("click",e=>baixar(e.currentTarget,async()=>{
+  if(!window.jspdf)await carrega("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  if(!window.jspdf.jsPDF.API.autoTable)await carrega("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  try{const im=new Image();im.src="logo.png";await im.decode();const cv=document.createElement("canvas");cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext("2d").drawImage(im,0,0);doc.addImage(cv.toDataURL("image/png"),"PNG",12,8,22,22*im.naturalHeight/im.naturalWidth)}catch(x){}
+  doc.setFont("helvetica","bold");doc.setFontSize(16);doc.setTextColor(60,108,60);doc.text("Tabela de Preços Brasil Grãos",38,16);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90,90,90);doc.text((cat.value||"Todas as categorias")+(q.value.trim()?" · busca: "+q.value.trim():"")+" · atualizada em 22/12/2026",38,22);
+  const R=v=>typeof v==="number"?brl(v):v;
+  doc.autoTable({startY:32,head:[["Cód.","Produto","Categoria","Embalagem","Preço do kg","Subtotal"]],body:linhasExp().map(l=>[l[0],l[1],l[2],l[3],R(l[4]),R(l[5])]),
+    styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[60,108,60],textColor:255},alternateRowStyles:{fillColor:[247,246,240]},
+    columnStyles:{0:{cellWidth:22},1:{cellWidth:72},4:{halign:"right",fontStyle:"bold",textColor:[47,95,47]},5:{halign:"right",textColor:[194,101,10]}},
+    margin:{left:10,right:10},didDrawPage:d=>{doc.setFontSize(7);doc.setTextColor(130);doc.text("Brasil Grãos Alimentos · preços sujeitos a alteração sem aviso · página "+doc.internal.getNumberOfPages(),200,290,{align:"right"})}});
+  doc.save(nomeArq()+".pdf")}));
 render();
 </script>
 </body>
