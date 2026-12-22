@@ -122,7 +122,7 @@ const nAlt=D.filter(i=>i.alt).length;if(nAlt){novos.hidden=false;novos.textConte
 const esc=s=>s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const preco=v=>v==null?'<span class="consulte">consulte</span>':brl(v);
 const S={};let ATUAL=[];
-const DESC={"Padrão":"Matérias-primas para revenda no atacado","Padrão Brasil":"Um produto padrão, com alto nível de qualidade","Comercial":"Um produto com preço de combate"}; /* Wilson, 22/12/2026 */
+const DESC={"Padrão":"Matérias-primas para revenda no atacado","Padrão Brasil":"Um produto padrão, com alto nível de qualidade","Comercial":"Um produto com preço de combate","Premium":"Produtos premium sem glutamato"}; /* Wilson, 22/12/2026 */
 const indice=document.getElementById("indice");
 function desenhaIndice(){indice.innerHTML=C.map(c=>{const n=D.filter(i=>i.g===c).length;
   return `<button type="button" data-cat="${esc(c)}" aria-pressed="${cat.value===c}"><b>${esc(c)} · ${n} produtos</b>${DESC[c]?`<span>${esc(DESC[c])}</span>`:""}</button>`}).join("")}
